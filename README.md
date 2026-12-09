@@ -2,7 +2,7 @@
 
 A collection of emergent-behavior and physical-simulation toys running in the browser. Freestanding C compiled to WASM with clang — no Emscripten, no libc, no runtime. Part of [Fugue](https://github.com/real-limoges/fugue), powering the [realcomplex.systems](http://realcomplex.systems) landing page.
 
-Seven modules, each a different flavor of "simple local rules → complex global behavior" — plus one reference dataset.
+Six modules, each a different flavor of "simple local rules → complex global behavior" — plus one reference dataset.
 
 ## The Simulations
 
@@ -30,10 +30,6 @@ A white beam enters a circular glass cross-section and fans out into a spectrum 
 
 Not really a simulation — a lookup table for the Stockman & Sharpe (2000) 2-degree LMS cone fundamentals at 1 nm spacing across 390–780 nm. Given a wavelength, returns L, M, S activations (peak-normalized). Supports protanope/deuteranope/tritanope modes by zeroing the corresponding channel. Used by other Fugue pages that visualize human color perception.
 
-### Clouds
-
-A 2D vertical slice of moist convection — Boussinesq physics with a saturation closure. Each step does semi-Lagrangian advection of temperature, water vapor, cloud water, and velocity; applies buoyancy and dry-adiabatic cooling; projects velocity onto the divergence-free subspace via Jacobi pressure; then runs Tetens-formula saturation adjustment. The current scene is plains fair-weather cumulus: warm surface, conditionally unstable atmosphere, cauliflower clouds drifting on a gentle wind. The WASM module is physics-only — it exposes the raw cloud-water field and a `clouds_apply_bubble` forcing primitive; palette, view window, and tone mapping live in the consuming JS hook (`clouds_canvas.js` on the Fugue side).
-
 ---
 
 ## Technical Details
@@ -44,8 +40,6 @@ A 2D vertical slice of moist convection — Boussinesq physics with a saturation
 petri/
 ├── src/
 │   ├── boids.c          # flocking, parameterized
-│   ├── clouds.c         # 2D moist convection
-│   ├── clouds_test.c    # native PGM-dump driver, includes clouds.c
 │   ├── cones.c          # LMS cone fundamentals
 │   ├── langton.c        # multi-ant Langton
 │   ├── oscillators.c    # Kuramoto
@@ -53,7 +47,6 @@ petri/
 │   └── sandpile.c       # abelian sandpile
 ├── js/
 │   ├── boids.js         # WASM loader + export wrappers
-│   ├── clouds.js
 │   ├── cones.js
 │   ├── langton.js
 │   ├── oscillators.js
@@ -61,7 +54,6 @@ petri/
 │   └── sandpile.js
 ├── wasm/
 │   ├── boids.wasm       # build outputs (committed)
-│   ├── clouds.wasm
 │   ├── cones.wasm
 │   ├── langton.wasm
 │   ├── oscillators.wasm
@@ -72,7 +64,7 @@ petri/
 └── README.md
 ```
 
-Each module is one C file with a matching JS wrapper. Both `cones` and `clouds` can also be loaded directly from Fugue-side code that only needs the raw exports.
+Each module is one C file with a matching JS wrapper. `cones` can also be loaded directly from Fugue-side code that only needs the raw exports.
 
 ### Simulation Details
 
@@ -84,7 +76,6 @@ Each module is one C file with a matching JS wrapper. Both `cones` and `clouds` 
 | **Sandpile** | up to 2560×1440 padded | — (grid cells) | drop position / mode | intensity buffer + avalanche stats |
 | **Prism** | 600×400 world units | 60 wavelength samples | tilt (radians) | float32 ray records (9 floats per ray) |
 | **Cones** | 390–780 nm, 1 nm step | — | wavelength, daltonism mode | 3 floats (L, M, S) |
-| **Clouds** | 6 km × 3 km, 120×60 cells | — (Eulerian fields) | wind, seed pattern, warm-bubble forcing | float32 cloud-water field (NX×NZ) |
 
 ### WASM Exports
 
@@ -140,24 +131,11 @@ const float* cones_activations(float lambda_nm, int mode);
 const float* cones_values(void);
 int   cones_lambda_min(void);               // 390
 int   cones_lambda_max(void);               // 780
-
-// clouds.c — physics-only; render lives JS-side
-void  clouds_init(void);
-void  clouds_step(int n);                   // n × Δt = 1 s
-void  clouds_set_wind(float u_ms);
-void  clouds_set_weather(float w);          // API-compat no-op
-void  clouds_seed(int pattern);             // 0=rest, 1=test bubble, 2=default
-void  clouds_apply_bubble(float x_m, float z_m, float dT_K, float radius_m);
-const float* clouds_qc(void);               // NX*NZ cloud-water field
-int   clouds_grid_nx(void);
-int   clouds_grid_nz(void);
-float clouds_grid_dx(void);
-float clouds_grid_dz(void);
 ```
 
 ### Shared Implementation Patterns
 
-**No libc.** No `malloc`, no `printf`, no `math.h`. Each file provides its own `memset` (and `memcpy` where needed). Trigonometry is 7th-order Taylor series; clouds also carries a hand-rolled `expf` (range-reduction + 6-term Taylor on the reduced interval, IEEE-bit-trick for the `2^k` factor) for the Tetens saturation formula. Square roots use `__builtin_sqrtf` (which lowers to the WASM `f32.sqrt` opcode — not a libc call). Random numbers come from xorshift PRNGs.
+**No libc.** No `malloc`, no `printf`, no `math.h`. Each file provides its own `memset` (and `memcpy` where needed). Trigonometry is 7th-order Taylor series. Square roots use `__builtin_sqrtf` (which lowers to the WASM `f32.sqrt` opcode — not a libc call). Random numbers come from xorshift PRNGs.
 
 **Static allocation.** All buffers are global arrays sized at compile time, with `MAX_W`/`MAX_H` dimensions of 2560×1440 (so a single build covers any reasonable canvas). No `memory.grow`, which means JS typed-array views into WASM linear memory never invalidate.
 
@@ -181,9 +159,7 @@ Requires LLVM with `wasm-ld`:
 
 The script auto-detects Homebrew LLVM on macOS. Override with `CC=/path/to/clang ./build_all.sh`. Outputs land in `wasm/`. After building, commit the `.wasm` files — Fugue imports them directly.
 
-Initial-memory sizing per module is set in `build_all.sh`: 32 MB for boids/langton, 64 MB for oscillators/sandpile, 128 KB for prism/cones, 4 MB for clouds. Don't bump these casually — the JS side relies on the buffer never detaching, which means no `memory.grow`.
-
-Clouds has a native validation driver in `src/clouds_test.c`. It `#include`s `clouds.c` with `NATIVE_TEST` defined so the driver can reach the static fields, then dumps PGM frames of the `qc` field plus diagnostics for hydrostatic rest, single-bubble convection, and a marine-layer steady state. Build with `clang -O2 -lm -o test src/clouds_test.c`, run with `./test ./out`. This is the only module with a native validation path so far — added because the cloud sim has more physics to get wrong than the others.
+Initial-memory sizing per module is set in `build_all.sh`: 32 MB for boids/langton, 64 MB for oscillators/sandpile, 128 KB for prism/cones. Don't bump these casually — the JS side relies on the buffer never detaching, which means no `memory.grow`.
 
 ### Fugue Integration
 
@@ -208,5 +184,3 @@ Git submodule at `assets/vendor/petri/`. LiveView hooks import from `js/*.js` an
 - Kuramoto, Y. (1975). "Self-Entrainment of a Population of Coupled Non-linear Oscillators." *International Symposium on Mathematical Problems in Theoretical Physics*, 420–422.
 - Bak, P., Tang, C., & Wiesenfeld, K. (1987). "Self-Organized Criticality: An Explanation of 1/f Noise." *Physical Review Letters*, 59(4), 381–384.
 - Stockman, A., & Sharpe, L.T. (2000). "The spectral sensitivities of the middle- and long-wavelength-sensitive cones derived from measurements in observers of known genotype." *Vision Research*, 40(13), 1711–1737.
-- Boussinesq, J. (1903). *Théorie analytique de la chaleur*, Vol. 2. Gauthier-Villars.
-- Tetens, O. (1930). "Über einige meteorologische Begriffe." *Zeitschrift für Geophysik*, 6, 297–309.

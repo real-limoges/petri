@@ -48,10 +48,6 @@ build prism          131072  "ray tracing, geometry-out"
 # 128 KB: three 391-entry float tables and a 3-element scratch.
 build cones          131072  "LMS cone fundamentals"
 
-# 4 MB: 120×60 grid × ~10 fields × 4 bytes ≈ 300 KB; rounded up to 4 MB
-# so the JS hook can attach a few more diagnostic views without a rebuild.
-build clouds       4194304  "moist convection on a vertical slice"
-
 echo
 echo "wasm/:"
 ls -l wasm/*.wasm | awk '{ printf "  %6s bytes  %s\n", $5, $9 }'
