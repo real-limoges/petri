@@ -34,6 +34,12 @@ static const int DIR_DY[4] = { -1,  0,  1,  0 };
 #define HEAT_CAP   10.0f
 #define HEAT_DECAY 0.9999f
 
+// Results for calls that take a size or count from JS. A refused call
+// leaves every buffer and setting as it was.
+#define PETRI_OK        0
+#define PETRI_BAD_SIZE  1
+#define PETRI_BAD_COUNT 2
+
 static int w = 1024, h = 1024, n = 1024 * 1024;
 
 static unsigned char grid[MAX_N];       // 0 = white, 1 = black
@@ -52,12 +58,14 @@ static inline int wrap(int v, int lim) {
 }
 
 __attribute__((export_name("langton_init")))
-void langton_init(int count, int width, int height) {
+int langton_init(int count, int width, int height) {
+    if (width < 1 || height < 1) return PETRI_BAD_SIZE;
+    if (count < 0) return PETRI_BAD_COUNT;
     if (width  > MAX_W) width  = MAX_W;
     if (height > MAX_H) height = MAX_H;
-    w = width; h = height; n = w * h;
-
     if (count > MAX_ANTS) count = MAX_ANTS;
+
+    w = width; h = height; n = w * h;
     num_ants = count;
     memset(grid, 0, n);
     memset(heat, 0, n * sizeof(float));
@@ -70,6 +78,7 @@ void langton_init(int count, int width, int height) {
         ant_y[i]   = wrap(h / 2 + ((i % 3) - 1) * (h / 4), h);
         ant_dir[i] = i % 4;
     }
+    return PETRI_OK;
 }
 
 __attribute__((export_name("langton_step")))

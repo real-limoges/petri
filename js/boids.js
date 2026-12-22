@@ -9,9 +9,16 @@ export async function init() {
     memory = wasm.memory;
 }
 
+const REFUSALS = { 1: "width and height must be at least 1", 2: "count must not be negative" };
+
+function refuse(call, code) {
+    throw new Error(`${call} refused (code ${code}): ${REFUSALS[code] ?? "unknown refusal"}`);
+}
+
 export function start(count, width, height) {
+    const code = wasm.boids_init(count, width, height);
+    if (code !== 0) refuse(`boids_init(${count}, ${width}, ${height})`, code);
     simW = width; simH = height;
-    wasm.boids_init(count, width, height);
 }
 export function step(n) { wasm.boids_step(n); }
 
@@ -50,7 +57,8 @@ const FLOAT_SETTERS = {
 
 export function setParam(name, value) {
     if (name === "count") {
-        wasm.boids_set_count(value | 0);
+        const code = wasm.boids_set_count(value | 0);
+        if (code !== 0) refuse(`boids_set_count(${value})`, code);
         return;
     }
     const fn = FLOAT_SETTERS[name];

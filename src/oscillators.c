@@ -33,6 +33,11 @@ void *memset(void *s, int c, unsigned long n) {
 #define FREQ_BASE        1.0f
 #define FREQ_SPREAD      0.4f
 
+// Results for calls that take a size from JS. A refused call leaves every
+// buffer and setting as it was.
+#define PETRI_OK       0
+#define PETRI_BAD_SIZE 1
+
 static int w = 512, h = 512, n = 512 * 512;
 
 // Two phase buffers ping-pong each step so we never read the partial
@@ -74,7 +79,8 @@ static inline int wrap(int v, int lim) {
 }
 
 __attribute__((export_name("osc_init")))
-void osc_init(int width, int height) {
+int osc_init(int width, int height) {
+    if (width < 1 || height < 1) return PETRI_BAD_SIZE;
     if (width  > MAX_W) width  = MAX_W;
     if (height > MAX_H) height = MAX_H;
     w = width; h = height; n = w * h;
@@ -86,6 +92,7 @@ void osc_init(int width, int height) {
         cur[i]  = randf() * TWO_PI;
         freq[i] = FREQ_BASE + (randf() - 0.5f) * FREQ_SPREAD;
     }
+    return PETRI_OK;
 }
 
 __attribute__((export_name("osc_set_coupling")))

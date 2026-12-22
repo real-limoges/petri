@@ -80,9 +80,13 @@ Each module is one C file with a matching JS wrapper. `cones` can also be loaded
 ### WASM Exports
 
 ```c
+// Calls that take a size or count return 0 on success, 1 when width or
+// height is below 1, and 2 when a count is negative. A refused call changes
+// nothing; sizes and counts above the maximum are clamped.
+
 // boids.c
-void  boids_init(int count, int width, int height);
-void  boids_set_count(int n);
+int   boids_init(int count, int width, int height);
+int   boids_set_count(int n);
 void  boids_set_sep_radius(float r);
 void  boids_set_align_radius(float r);
 void  boids_set_cohesion_radius(float r);
@@ -97,18 +101,18 @@ void  boids_step(int n);
 unsigned char* boids_pixels(void);
 
 // langton.c
-void  langton_init(int num_ants, int width, int height);
+int   langton_init(int num_ants, int width, int height);
 void  langton_step(int n);
 unsigned char* langton_pixels(void);
 
 // oscillators.c
-void  osc_init(int width, int height);
+int   osc_init(int width, int height);
 void  osc_set_coupling(float k);
 void  osc_step(int n);
 unsigned char* osc_pixels(void);
 
 // sandpile.c
-void  sandpile_init(int width, int height);
+int   sandpile_init(int width, int height);
 void  sandpile_set_mode(int mode);          // 0 = center, 1 = random
 void  sandpile_drop(int x, int y);
 void  sandpile_drop_center(void);
@@ -156,6 +160,8 @@ Requires LLVM with `wasm-ld`:
 ```bash
 ./build_all.sh
 ```
+
+The build ends by running `test/init_test.mjs` under Node (`brew install node`), which calls each init with negative, zero, and huge sizes.
 
 The script auto-detects Homebrew LLVM on macOS. Override with `CC=/path/to/clang ./build_all.sh`. Outputs land in `wasm/`. After building, commit the `.wasm` files — Fugue imports them directly.
 

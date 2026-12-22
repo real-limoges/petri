@@ -49,6 +49,11 @@ void *memset(void *s, int c, unsigned long n) {
 #define DROP_CENTER 0
 #define DROP_RANDOM 1
 
+// Results for calls that take a size from JS. A refused call leaves every
+// buffer and setting as it was.
+#define PETRI_OK       0
+#define PETRI_BAD_SIZE 1
+
 static int w = 512, h = 512, n = 512 * 512;
 static int stride = 514;
 
@@ -88,7 +93,8 @@ static void reset_padded(void) {
 }
 
 __attribute__((export_name("sandpile_init")))
-void sandpile_init(int width, int height) {
+int sandpile_init(int width, int height) {
+    if (width < 1 || height < 1) return PETRI_BAD_SIZE;
     if (width  > MAX_W) width  = MAX_W;
     if (height > MAX_H) height = MAX_H;
     w = width; h = height; n = w * h;
@@ -98,6 +104,7 @@ void sandpile_init(int width, int height) {
     memset(intensity, 0, n);
     last_avalanche = 0;
     total_grains   = 0;
+    return PETRI_OK;
 }
 
 __attribute__((export_name("sandpile_set_mode")))
