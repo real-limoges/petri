@@ -7,6 +7,7 @@
 # Override the compiler with CC=/path/to/clang. Defaults to Homebrew LLVM.
 
 set -e
+cd "$(dirname "$0")"
 
 CC="${CC:-$(brew --prefix llvm 2>/dev/null)/bin/clang}"
 if [ ! -x "$CC" ]; then
@@ -51,3 +52,11 @@ build cones          131072  "LMS cone fundamentals"
 echo
 echo "wasm/:"
 ls -l wasm/*.wasm | awk '{ printf "  %6s bytes  %s\n", $5, $9 }'
+
+if ! command -v node >/dev/null 2>&1; then
+    echo "build_all: node not found; it runs the init tests (brew install node)." >&2
+    exit 1
+fi
+echo
+echo "test/init_test.mjs:"
+node test/init_test.mjs

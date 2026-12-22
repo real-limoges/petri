@@ -9,9 +9,14 @@ export async function init() {
     memory = wasm.memory;
 }
 
+const REFUSALS = { 1: "width and height must be at least 1" };
+
 export function start(width, height) {
+    const code = wasm.sandpile_init(width, height);
+    if (code !== 0) {
+        throw new Error(`sandpile_init(${width}, ${height}) refused (code ${code}): ${REFUSALS[code] ?? "unknown refusal"}`);
+    }
     simW = width; simH = height;
-    wasm.sandpile_init(width, height);
 }
 
 export function step(n) { wasm.sandpile_step(n); }

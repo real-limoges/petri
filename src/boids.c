@@ -38,6 +38,12 @@ void *memset(void *s, int c, unsigned long n) {
 // if the slider on the host side hits zero.
 #define MIN_CROWD      0.5f
 
+// Results for calls that take a size or count from JS. A refused call
+// leaves every buffer and setting as it was.
+#define PETRI_OK        0
+#define PETRI_BAD_SIZE  1
+#define PETRI_BAD_COUNT 2
+
 static int w = 1024, h = 1024, n = 1024 * 1024;
 
 static unsigned char intensity[MAX_N];
@@ -125,24 +131,28 @@ static void clamp_speed(int i) {
 }
 
 __attribute__((export_name("boids_init")))
-void boids_init(int count, int width, int height) {
+int boids_init(int count, int width, int height) {
+    if (width < 1 || height < 1) return PETRI_BAD_SIZE;
+    if (count < 0) return PETRI_BAD_COUNT;
     if (width  > MAX_W) width  = MAX_W;
     if (height > MAX_H) height = MAX_H;
-    w = width; h = height; n = w * h;
-
     if (count > MAX_BOIDS) count = MAX_BOIDS;
+
+    w = width; h = height; n = w * h;
     num_boids = count;
     memset(trail, 0, n * sizeof(float));
 
     for (int i = 0; i < count; i++) spawn_boid(i);
+    return PETRI_OK;
 }
 
 __attribute__((export_name("boids_set_count")))
-void boids_set_count(int count) {
-    if (count < 0)         count = 0;
+int boids_set_count(int count) {
+    if (count < 0) return PETRI_BAD_COUNT;
     if (count > MAX_BOIDS) count = MAX_BOIDS;
     for (int i = num_boids; i < count; i++) spawn_boid(i);
     num_boids = count;
+    return PETRI_OK;
 }
 
 __attribute__((export_name("boids_set_sep_radius")))      void boids_set_sep_radius(float v)      { sep_radius = v; }

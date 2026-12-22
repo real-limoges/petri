@@ -9,9 +9,14 @@ export async function init() {
     memory = wasm.memory;
 }
 
+const REFUSALS = { 1: "width and height must be at least 1", 2: "count must not be negative" };
+
 export function start(count, width, height) {
+    const code = wasm.langton_init(count, width, height);
+    if (code !== 0) {
+        throw new Error(`langton_init(${count}, ${width}, ${height}) refused (code ${code}): ${REFUSALS[code] ?? "unknown refusal"}`);
+    }
     simW = width; simH = height;
-    wasm.langton_init(count, width, height);
 }
 export function step(n) { wasm.langton_step(n); }
 
